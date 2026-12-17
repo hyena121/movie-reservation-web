@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .pay-btn-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 14px;
+        margin-top: 24px;
+    }
+    .pay-method-btn {
+        padding: 18px 12px;
+        font-size: 16px;
+        font-weight: bold;
+        border: 2px solid #dfe6e9;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #2d3436;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .pay-method-btn:hover {
+        border-color: #7c3aed;
+        background: #f5f3ff;
+        color: #7c3aed;
+        transform: translateY(-2px);
+    }
+    .pay-kakao:hover {
+        border-color: #f1c40f;
+        background: #fef9e7;
+        color: #7d6608;
+    }
+</style>
+
+<div class="card" style="max-width: 650px; margin: 30px auto;">
+    <h2>💳 결제 수단 선택</h2>
+    <div style="background: #f8f9fa; padding: 16px; border-radius: 8px; margin-bottom: 20px; line-height: 1.8;">
+        <div><strong>영화 제목:</strong> {{ schedule.movie_title }}</div>
+        <div><strong>상영관:</strong> {{ schedule.screen_name }} ({{ schedule.screen_date }} {{ schedule.start_time }})</div>
+        <div><strong>선택 좌석:</strong> {{ seat_names }}</div>
+        <div style="font-size: 18px; color: #7c3aed; margin-top: 6px;"><strong>총 결제 금액: {{ "{:,}".format(total_amount) }}원</strong></div>
+    </div>
+
+    <p style="font-size: 14px; color: #636e72; text-align: center;">결제하실 수단 버튼을 클릭하시면 즉시 예매가 완료됩니다.</p>
+
+    <form method="POST" action="/process_payment">
+        <input type="hidden" name="schedule_id" value="{{ schedule.schedule_id }}">
+        <input type="hidden" name="seat_ids" value="{{ seat_ids }}">
+
+        <div class="pay-btn-grid">
+            <button type="submit" name="pay_method" value="신용카드" class="pay-method-btn">💳 신용카드</button>
+            <button type="submit" name="pay_method" value="가상계좌" class="pay-method-btn">🏦 가상계좌</button>
+            <button type="submit" name="pay_method" value="무통장 입금" class="pay-method-btn">💵 무통장 입금</button>
+            <button type="submit" name="pay_method" value="핸드폰 결제" class="pay-method-btn">📱 핸드폰 결제</button>
+            <button type="submit" name="pay_method" value="카카오페이" class="pay-method-btn pay-kakao">💛 카카오페이</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
