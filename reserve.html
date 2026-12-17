@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .theater-wrapper {
+        background: #ffffff;
+        padding: 25px 15px;
+        border-radius: 10px;
+        overflow-x: auto;
+        text-align: center;
+    }
+    .screen-bar {
+        width: 820px;
+        margin: 0 auto 28px auto;
+        background: linear-gradient(to bottom, #e9ecef, #f8f9fa);
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        padding: 8px 0;
+        font-size: 24px;
+        font-weight: bold;
+        color: #1e4b8f;
+        letter-spacing: 3px;
+    }
+    .seat-map { display: inline-block; text-align: left; }
+    .seat-row { display: flex; align-items: center; margin-bottom: 5px; }
+    .row-label {
+        width: 24px; text-align: center; font-weight: bold; font-size: 12px;
+        color: #2c3e50; border-top: 1px solid #bdc3c7; border-bottom: 1px solid #bdc3c7;
+        padding: 3px 0; margin-right: 12px;
+    }
+    .aisle { width: 22px; }
+    .seat-box {
+        width: 24px; height: 24px; margin: 0 2px; border-radius: 4px;
+        font-size: 10px; font-weight: bold; display: inline-flex;
+        align-items: center; justify-content: center; user-select: none; box-sizing: border-box;
+    }
+    .seat-empty { visibility: hidden; }
+    .seat-avail { background: #5b9bd5; color: #ffffff; cursor: pointer; }
+    .seat-avail:hover { background: #2e75b6; }
+    .seat-handicap { background: #00b050; color: #ffffff; cursor: pointer; }
+    .seat-reserved { background: #d9d9d9; color: #ffffff; cursor: not-allowed; }
+    .seat-selected { background: #7030a0 !important; color: #ffffff !important; outline: 2px solid #3b1459; }
+    .bottom-pay-panel { margin-top: 28px; padding-top: 20px; border-top: 2px solid #eee; text-align: center; }
+    .price-text { font-size: 22px; font-weight: bold; color: #2d3436; margin-bottom: 14px; }
+    .btn-purple {
+        background: #7c3aed; color: white; font-size: 17px; font-weight: bold;
+        padding: 13px 48px; border: none; border-radius: 8px; cursor: pointer;
+        box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);
+    }
+    .btn-purple:hover { background: #6d28d9; }
+</style>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e272e; padding-bottom: 10px; margin-bottom: 15px;">
+        <h2 style="border: none; margin: 0; padding: 0;">💺 좌석 선택 — {{ schedule.movie_title }} ({{ schedule.theater_name }} · {{ schedule.screen_name }})</h2>
+        <span style="font-size: 14px; color: #636e72;">
+            상영일시: {{ schedule.screen_date }} {{ schedule.start_time }} [{{ schedule.time_type }}]
+        </span>
+    </div>
+
+    <div style="margin-bottom: 12px; font-size: 13px; text-align: right;">
+        <span style="display:inline-block; width:14px; height:14px; background:#5b9bd5; vertical-align:middle; border-radius:3px;"></span> 일반석 ({{ "{:,}".format(schedule.normal_price) }}원)
+        <span style="display:inline-block; width:14px; height:14px; background:#00b050; vertical-align:middle; border-radius:3px; margin-left:10px;"></span> 장애인석 ({{ "{:,}".format(schedule.disabled_price) }}원)
+        <span style="display:inline-block; width:14px; height:14px; background:#7030a0; vertical-align:middle; border-radius:3px; margin-left:10px;"></span> 선택좌석
+        <span style="display:inline-block; width:14px; height:14px; background:#d9d9d9; vertical-align:middle; border-radius:3px; margin-left:10px;"></span> 예매완료(선택불가)
+    </div>
+
+    <div class="theater-wrapper">
+        <div class="screen-bar">SCREEN</div>
+        <div class="seat-map">
+            {% set rows = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P'] %}
+            {% for r in rows %}
+            <div class="seat-row">
+                <div class="row-label">{{ r }}</div>
+                {% for c in range(1, 7) %}
+                    {% set s = seat_map.get(r, {}).get(c) %}
+                    {% if s %}
+                        <div class="seat-box {% if s.is_reserved %}seat-reserved{% elif s.seat_grade == '장애인석' %}seat-handicap{% else %}seat-avail{% endif %}"
+                             onclick="{% if not s.is_reserved %}toggleSeat(this, {{ s.seat_id }}, '{{ s.seat_name }}', '{{ s.seat_grade }}'){% endif %}">
+                            {{ "%02d"|format(c) }}
+                        </div>
+                    {% else %}<div class="seat-box seat-empty"></div>{% endif %}
+                {% endfor %}
+                <div class="aisle"></div>
+                {% for c in range(7, 22) %}
+                    {% set s = seat_map.get(r, {}).get(c) %}
+                    {% if s %}
+                        <div class="seat-box {% if s.is_reserved %}seat-reserved{% else %}seat-avail{% endif %}"
+                             onclick="{% if not s.is_reserved %}toggleSeat(this, {{ s.seat_id }}, '{{ s.seat_name }}', '{{ s.seat_grade }}'){% endif %}">
+                            {{ "%02d"|format(c) }}
+                        </div>
+                    {% else %}<div class="seat-box seat-empty"></div>{% endif %}
+                {% endfor %}
+                <div class="aisle"></div>
+                {% for c in range(22, 28) %}
+                    {% set s = seat_map.get(r, {}).get(c) %}
+                    {% if s %}
+                        <div class="seat-box {% if s.is_reserved %}seat-reserved{% elif s.seat_grade == '장애인석' %}seat-handicap{% else %}seat-avail{% endif %}"
+                             onclick="{% if not s.is_reserved %}toggleSeat(this, {{ s.seat_id }}, '{{ s.seat_name }}', '{{ s.seat_grade }}'){% endif %}">
+                            {{ "%02d"|format(c) }}
+                        </div>
+                    {% else %}<div class="seat-box seat-empty"></div>{% endif %}
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="bottom-pay-panel">
+        <div id="selectedInfo" style="font-size: 14px; color: #636e72; margin-bottom: 6px;">선택된 좌석: 없음</div>
+        <div id="priceDisplay" class="price-text">결제 예정 금액: 0원</div>
+        <form method="POST" action="/payment" onsubmit="return validateSeatForm();">
+            <input type="hidden" name="schedule_id" value="{{ schedule.schedule_id }}">
+            <input type="hidden" name="seat_ids" id="seatIdsInput" value="">
+            <button type="submit" class="btn-purple">결제하기</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    let selectedSeats = [];
+    const NORMAL_PRICE = {{ schedule.normal_price }};
+    const DISABLED_PRICE = {{ schedule.disabled_price }};
+
+    function toggleSeat(el, seatId, seatName, seatGrade) {
+        const idx = selectedSeats.findIndex(item => item.id === seatId);
+        if (idx > -1) {
+            selectedSeats.splice(idx, 1);
+            el.classList.remove('seat-selected');
+        } else {
+            const price = (seatGrade === '장애인석') ? DISABLED_PRICE : NORMAL_PRICE;
+            selectedSeats.push({ id: seatId, name: seatName, price: price });
+            el.classList.add('seat-selected');
+        }
+        updateSummary();
+    }
+
+    function updateSummary() {
+        const total = selectedSeats.reduce((acc, s) => acc + s.price, 0);
+        const names = selectedSeats.map(s => s.name).join(', ');
+        document.getElementById('selectedInfo').innerText = selectedSeats.length > 0 ? `선택된 좌석: ${names}` : '선택된 좌석: 없음';
+        document.getElementById('priceDisplay').innerText = `${total.toLocaleString()}원`;
+        document.getElementById('seatIdsInput').value = selectedSeats.map(s => s.id).join(',');
+    }
+
+    function validateSeatForm() {
+        if (selectedSeats.length === 0) {
+            alert('좌석을 최소 1개 이상 선택해 주세요.');
+            return false;
+        }
+        return true;
+    }
+</script>
+{% endblock %}

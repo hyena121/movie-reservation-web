@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>CINE-DB 영화 예매 사이트</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; margin: 0; background: #f4f6f9; color: #333; }
+        nav { background: #1e272e; color: white; padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; }
+        nav a { color: white; text-decoration: none; margin-left: 18px; font-weight: bold; font-size: 15px; }
+        nav a:hover { color: #ffdd59; }
+        .container { max-width: 960px; margin: 30px auto; padding: 0 20px; }
+        .card { background: white; padding: 24px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 24px; }
+        h2 { margin-top: 0; border-bottom: 2px solid #1e272e; padding-bottom: 10px; font-size: 20px; }
+        .alert { background: #fff3cd; color: #856404; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #ffeeba; font-weight: bold; }
+        .btn { display: inline-block; padding: 8px 16px; border-radius: 5px; border: none; cursor: pointer; font-weight: bold; text-decoration: none; font-size: 14px; }
+        .btn-primary { background: #0984e3; color: white; }
+        .btn-success { background: #00b894; color: white; }
+        .btn-danger { background: #d63031; color: white; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border: 1px solid #dfe6e9; padding: 10px; text-align: center; }
+        th { background: #f1f2f6; }
+    </style>
+</head>
+<body>
+    <nav>
+        <div><a href="/" style="margin-left:0; font-size:20px;">🎬 CINE-DB</a></div>
+        <div>
+            <a href="/">상영 영화/일정</a>
+            {% if session.get('member_id') %}
+                <span style="margin-left:18px; color:#ffdd59;">{{ session['name'] }}({{ session['member_id'] }})님</span>
+                <a href="/mypage">마이페이지</a>
+                <a href="/logout">로그아웃</a>
+            {% else %}
+                <a href="/login">로그인</a>
+                <a href="/register">회원가입</a>
+            {% endif %}
+        </div>
+    </nav>
+    <div class="container">
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for msg in messages %}
+                    <div class="alert">📢 {{ msg }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>
