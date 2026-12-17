@@ -520,4 +520,142 @@ def process_payment():
             )
             if cursor.fetchone()['cnt'] > 0:
                 conn.rollback()
-                flash('이미 다른 회원이
+                flash('이미 다른 회원이 예매한 좌석이 포함되어 있습니다. 다시 선택해 주세요.')
+                return redirect(url_for('reserve_page', schedule_id=schedule_id))
+
+            cursor.execute(
+                "SELECT TIME_FORMAT(start_time, '%%H:%%i') AS start_time FROM schedule WHERE schedule_id = %s",
+                (schedule_id,)
+            )
+            start_time = cursor.fetchone()['start_time']
+            _, normal_price = get_time_type_and_price(start_time)
+
+            cursor.execute(f"SELECT seat_grade FROM seat WHERE seat_id IN ({fmt})", seat_ids)
+            amount = sum(DISABLED_PRICE if row['seat_grade'] == '장애인석' else normal_price for row in cursor.fetchall())
+
+            cursor.execute(
+                "INSERT INTO reservation (member_id, schedule_id, res_status) VALUES (%s, %s, '예매완료')",
+                (member_id, schedule_id)
+            )
+            res_id = cursor.lastrowid
+
+            for sid in seat_ids:
+                cursor.execute("INSERT INTO res_seat (res_id, seat_id) VALUES (%s, %s)", (res_id, sid))
+
+            cursor.execute(
+                "INSERT INTO payment (res_id, amount, pay_method, pay_status) VALUES (%s, %s, %s, '결제완료')",
+                (res_id, amount, pay_method)
+            )
+
+        conn.commit()
+        return redirect(url_for('complete_page', res_id=res_id))
+    except Exception as e:
+        conn.rollback()
+        flash(f'결제 처리 중 오류가 발생했습니다: {str(e)}')
+        return redirect(url_for('index'))
+    finally:
+        conn.close()
+
+
+# 10. 결제완료 페이지
+@app.route('/complete/<int:res_id>')
+def complete_page(res_id):
+    if 'member_id' not in session:
+        return redirect(url_for('login'))
+
+    conn = get_db()
+    try:
+        with conn.cursor() as cursor:
+            comp_sql = """
+                SELECT 
+                    r.res_id, mv.title AS movie_title, th.theater_name, scr.screen_name,
+                    DATE_FORMAT(sc.screen_date, '%%Y-%%m-%%d') AS screen_date,
+                    TIME_FORMAT(sc.start_time, '%%H:%%i') AS start_time,
+                    GROUP_CONCAT(CONCAT(st.row_num, LPAD(st.col_num, 2, '0')) ORDER BY st.row_num, st.col_num SEPARATOR ', ') AS seats,
+                    p.amount, p.pay_method, r.res_status
+                FROM reservation r
+                JOIN schedule sc ON r.schedule_id = sc.schedule_id
+                JOIN movie mv ON sc.movie_id = mv.movie_id
+                JOIN screen scr ON sc.screen_id = scr.screen_id
+                JOIN theater th ON scr.theater_id = th.theater_id
+                JOIN res_seat rs ON r.res_id = rs.res_id
+                JOIN seat st ON rs.seat_id = st.seat_id
+                JOIN payment p ON r.res_id = p.res_id
+                WHERE r.res_id = %s AND r.member_id = %s
+                GROUP BY r.res_id, mv.title, th.theater_name, scr.screen_name, sc.screen_date, sc.start_time, p.amount, p.pay_method, r.res_status
+            """
+            cursor.execute(comp_sql, (res_id, session['member_id']))
+            reservation = cursor.fetchone()
+        return render_template('complete.html', reservation=reservation)
+    finally:
+        conn.close()
+
+
+# 11. 마이페이지
+@app.route('/mypage')
+def mypage():
+    if 'member_id' not in session:
+        flash('로그인이 필요한 페이지입니다.')
+        return redirect(url_for('login'))
+
+    member_id = session['member_id']
+    conn = get_db()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT member_id, name, phone, birth, grade, DATE_FORMAT(created_at, '%%Y-%%m-%%d') AS created_at
+                FROM member WHERE member_id = %s
+                """,
+                (member_id,)
+            )
+            member = cursor.fetchone()
+
+            my_res_sql = """
+                SELECT 
+                    r.res_id, mv.title AS movie_title, th.theater_name, scr.screen_name,
+                    DATE_FORMAT(sc.screen_date, '%%Y-%%m-%%d') AS screen_date,
+                    TIME_FORMAT(sc.start_time, '%%H:%%i') AS start_time,
+                    GROUP_CONCAT(CONCAT(st.row_num, LPAD(st.col_num, 2, '0')) ORDER BY st.row_num, st.col_num SEPARATOR ', ') AS seats,
+                    p.amount, p.pay_method, r.res_status
+                FROM reservation r
+                JOIN schedule sc ON r.schedule_id = sc.schedule_id
+                JOIN movie mv ON sc.movie_id = mv.movie_id
+                JOIN screen scr ON sc.screen_id = scr.screen_id
+                JOIN theater th ON scr.theater_id = th.theater_id
+                JOIN res_seat rs ON r.res_id = rs.res_id
+                JOIN seat st ON rs.seat_id = st.seat_id
+                JOIN payment p ON r.res_id = p.res_id
+                WHERE r.member_id = %s
+                GROUP BY r.res_id, mv.title, th.theater_name, scr.screen_name, sc.screen_date, sc.start_time, p.amount, p.pay_method, r.res_status
+                ORDER BY r.res_id DESC
+            """
+            cursor.execute(my_res_sql, (member_id,))
+            reservations = cursor.fetchall()
+        return render_template('mypage.html', member=member, reservations=reservations)
+    finally:
+        conn.close()
+
+
+# 12. 예매 취소
+@app.route('/cancel/<int:res_id>', methods=['POST'])
+def cancel_reservation(res_id):
+    if 'member_id' not in session:
+        return redirect(url_for('login'))
+
+    conn = get_db()
+    try:
+        conn.begin()
+        with conn.cursor() as cursor:
+            cursor.execute("UPDATE reservation SET res_status = '취소' WHERE res_id = %s AND member_id = %s", (res_id, session['member_id']))
+            cursor.execute("UPDATE payment SET pay_status = '환불완료' WHERE res_id = %s", (res_id,))
+        conn.commit()
+        flash('예매가 취소되었습니다. 해당 좌석은 다시 예매 가능 상태로 전환되었습니다.')
+    finally:
+        conn.close()
+    return redirect(url_for('mypage'))
+
+
+if __name__ == '__main__':
+    app.run(debug=True)
+```[cite: 17]
