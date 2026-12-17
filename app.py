@@ -8,10 +8,10 @@ app = Flask(__name__)
 app.secret_key = 'movie_secret_key_for_session'
 
 DB_CONFIG = {
-    'host': '1단계에서 복사한 Host',
-    'port': 12345,  # 1단계에서 복사한 Port (숫자)
+    'host': 'movie-db-hyena121-36b4.l.aivencloud.com',
+    'port': 25704,
     'user': 'avnadmin',
-    'password': '1단계에서 복사한 Password',
+    'password': 'AVNS_o5yQdN5yjdQQaXlIkxo',
     'database': 'defaultdb',
     'charset': 'utf8mb4',
     'cursorclass': pymysql.cursors.DictCursor,
