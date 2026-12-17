@@ -69,8 +69,8 @@ def ensure_schedules_for_theater(cursor, movie_id, theater_id):
     cursor.execute(
         """
         SELECT COUNT(*) AS cnt
-        FROM Schedule sc
-        JOIN Screen scr ON sc.screen_id = scr.screen_id
+        FROM schedule sc
+        JOIN screen scr ON sc.screen_id = scr.screen_id
         WHERE sc.movie_id = %s AND scr.theater_id = %s
         """,
         (movie_id, theater_id)
@@ -78,7 +78,7 @@ def ensure_schedules_for_theater(cursor, movie_id, theater_id):
     if cursor.fetchone()['cnt'] > 0:
         return
 
-    cursor.execute("SELECT screen_id, screen_name FROM Screen WHERE theater_id = %s ORDER BY screen_id", (theater_id,))
+    cursor.execute("SELECT screen_id, screen_name FROM screen WHERE theater_id = %s ORDER BY screen_id", (theater_id,))
     screens = cursor.fetchall()
     if not screens:
         return
@@ -99,7 +99,7 @@ def ensure_schedules_for_theater(cursor, movie_id, theater_id):
         try:
             cursor.execute(
                 """
-                INSERT IGNORE INTO Schedule (movie_id, screen_id, screen_date, start_time)
+                INSERT IGNORE INTO schedule (movie_id, screen_id, screen_date, start_time)
                 VALUES (%s, %s, %s, %s)
                 """,
                 (movie_id, chosen_screen['screen_id'], s_date, start_time)
@@ -116,7 +116,7 @@ def index():
         with conn.cursor() as cursor:
             sql = """
                 SELECT m.*
-                FROM Movie m
+                FROM movie m
                 ORDER BY m.release_date DESC, m.movie_id DESC
             """
             cursor.execute(sql)
@@ -159,7 +159,7 @@ def sync_tmdb():
             all_movies.extend(res.get('results', []))
 
         with conn.cursor() as cursor:
-            cursor.execute("SELECT theater_id FROM Theater ORDER BY theater_id")
+            cursor.execute("SELECT theater_id FROM theater ORDER BY theater_id")
             theater_ids = [row['theater_id'] for row in cursor.fetchall()]
 
             for m in all_movies:
@@ -205,12 +205,12 @@ def sync_tmdb():
                         director = crew.get('name', '')
                         break
 
-                cursor.execute("SELECT movie_id FROM Movie WHERE title = %s", (title,))
+                cursor.execute("SELECT movie_id FROM movie WHERE title = %s", (title,))
                 existing = cursor.fetchone()
                 if existing:
                     cursor.execute(
                         """
-                        UPDATE Movie
+                        UPDATE movie
                         SET poster_url = %s, tmdb_id = %s, overview = %s,
                             vote_average = %s, director = %s, runtime = %s
                         WHERE movie_id = %s
@@ -228,7 +228,7 @@ def sync_tmdb():
 
                 cursor.execute(
                     """
-                    INSERT INTO Movie (title, genre, runtime, age_rating, release_date, poster_url, tmdb_id, overview, vote_average, director)
+                    INSERT INTO movie (title, genre, runtime, age_rating, release_date, poster_url, tmdb_id, overview, vote_average, director)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (title, genre, runtime, age_rating, release_date, poster_url, tmdb_id, overview, vote_average, director)
@@ -262,14 +262,14 @@ def register():
         conn = get_db()
         try:
             with conn.cursor() as cursor:
-                cursor.execute("SELECT * FROM Member WHERE member_id = %s OR phone = %s", (member_id, phone))
+                cursor.execute("SELECT * FROM member WHERE member_id = %s OR phone = %s", (member_id, phone))
                 if cursor.fetchone():
                     flash('이미 사용 중인 아이디 또는 전화번호입니다.')
                     return redirect(url_for('register'))
 
                 cursor.execute(
                     """
-                    INSERT INTO Member (member_id, password, name, phone, birth, grade)
+                    INSERT INTO member (member_id, password, name, phone, birth, grade)
                     VALUES (%s, %s, %s, %s, %s, '일반')
                     """,
                     (member_id, password, name, phone, birth)
@@ -292,7 +292,7 @@ def login():
         conn = get_db()
         try:
             with conn.cursor() as cursor:
-                cursor.execute("SELECT * FROM Member WHERE member_id = %s AND password = %s", (member_id, password))
+                cursor.execute("SELECT * FROM member WHERE member_id = %s AND password = %s", (member_id, password))
                 user = cursor.fetchone()
                 if user:
                     session['member_id'] = user['member_id']
@@ -320,13 +320,13 @@ def movie_detail(movie_id):
     conn = get_db()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM Movie WHERE movie_id = %s", (movie_id,))
+            cursor.execute("SELECT * FROM movie WHERE movie_id = %s", (movie_id,))
             movie = cursor.fetchone()
             if not movie:
                 flash('영화를 찾을 수 없습니다.')
                 return redirect(url_for('index'))
 
-            cursor.execute("SELECT * FROM Theater ORDER BY theater_id")
+            cursor.execute("SELECT * FROM theater ORDER BY theater_id")
             theaters = cursor.fetchall()
 
             # 기본값: None (어떤 극장도 선택되지 않은 상태 -> 영화 소개창 표시)
@@ -346,8 +346,8 @@ def movie_detail(movie_id):
                             scr.screen_name,
                             DATE_FORMAT(sc.screen_date, '%%Y-%%m-%%d') AS screen_date,
                             TIME_FORMAT(sc.start_time, '%%H:%%i') AS start_time
-                        FROM Schedule sc
-                        JOIN Screen scr ON sc.screen_id = scr.screen_id
+                        FROM schedule sc
+                        JOIN screen scr ON sc.screen_id = scr.screen_id
                         WHERE sc.movie_id = %s AND scr.theater_id = %s
                         ORDER BY sc.start_time, scr.screen_name
                     """
@@ -391,10 +391,10 @@ def reserve_page(schedule_id):
                     th.theater_name, scr.screen_name,
                     DATE_FORMAT(sc.screen_date, '%%Y-%%m-%%d') AS screen_date,
                     TIME_FORMAT(sc.start_time, '%%H:%%i') AS start_time
-                FROM Schedule sc
-                JOIN Movie mv ON sc.movie_id = mv.movie_id
-                JOIN Screen scr ON sc.screen_id = scr.screen_id
-                JOIN Theater th ON scr.theater_id = th.theater_id
+                FROM schedule sc
+                JOIN movie mv ON sc.movie_id = mv.movie_id
+                JOIN screen scr ON sc.screen_id = scr.screen_id
+                JOIN theater th ON scr.theater_id = th.theater_id
                 WHERE sc.schedule_id = %s
             """
             cursor.execute(sc_sql, (schedule_id,))
@@ -416,10 +416,10 @@ def reserve_page(schedule_id):
                     CONCAT(s.row_num, LPAD(s.col_num, 2, '0')) AS seat_name,
                     s.seat_grade,
                     CASE WHEN rs.seat_id IS NOT NULL THEN 1 ELSE 0 END AS is_reserved
-                FROM Seat s
-                JOIN Schedule sc ON s.screen_id = sc.screen_id
-                LEFT JOIN Reservation r ON sc.schedule_id = r.schedule_id AND r.res_status = '예매완료'
-                LEFT JOIN Res_Seat rs ON r.res_id = rs.res_id AND s.seat_id = rs.seat_id
+                FROM seat s
+                JOIN schedule sc ON s.screen_id = sc.screen_id
+                LEFT JOIN reservation r ON sc.schedule_id = r.schedule_id AND r.res_status = '예매완료'
+                LEFT JOIN res_seat rs ON r.res_id = rs.res_id AND s.seat_id = rs.seat_id
                 WHERE sc.schedule_id = %s
                 ORDER BY s.row_num, s.col_num
             """
@@ -456,10 +456,10 @@ def payment_page():
                 SELECT sc.schedule_id, mv.title AS movie_title, th.theater_name, scr.screen_name,
                        DATE_FORMAT(sc.screen_date, '%%Y-%%m-%%d') AS screen_date,
                        TIME_FORMAT(sc.start_time, '%%H:%%i') AS start_time
-                FROM Schedule sc
-                JOIN Movie mv ON sc.movie_id = mv.movie_id
-                JOIN Screen scr ON sc.screen_id = scr.screen_id
-                JOIN Theater th ON scr.theater_id = th.theater_id
+                FROM schedule sc
+                JOIN movie mv ON sc.movie_id = mv.movie_id
+                JOIN screen scr ON sc.screen_id = scr.screen_id
+                JOIN theater th ON scr.theater_id = th.theater_id
                 WHERE sc.schedule_id = %s
             """
             cursor.execute(sc_sql, (schedule_id,))
@@ -470,7 +470,7 @@ def payment_page():
             cursor.execute(
                 f"""
                 SELECT CONCAT(row_num, LPAD(col_num, 2, '0')) AS seat_name, seat_grade
-                FROM Seat WHERE seat_id IN ({fmt})
+                FROM seat WHERE seat_id IN ({fmt})
                 ORDER BY row_num, col_num
                 """,
                 seat_ids
@@ -512,149 +512,12 @@ def process_payment():
             fmt = ','.join(['%s'] * len(seat_ids))
             cursor.execute(
                 f"""
-                SELECT COUNT(*) AS cnt FROM Reservation r
-                JOIN Res_Seat rs ON r.res_id = rs.res_id
+                SELECT COUNT(*) AS cnt FROM reservation r
+                JOIN res_seat rs ON r.res_id = rs.res_id
                 WHERE r.schedule_id = %s AND r.res_status = '예매완료' AND rs.seat_id IN ({fmt})
                 """,
                 [schedule_id] + seat_ids
             )
             if cursor.fetchone()['cnt'] > 0:
                 conn.rollback()
-                flash('이미 다른 회원이 예매한 좌석이 포함되어 있습니다. 다시 선택해 주세요.')
-                return redirect(url_for('reserve_page', schedule_id=schedule_id))
-
-            cursor.execute(
-                "SELECT TIME_FORMAT(start_time, '%%H:%%i') AS start_time FROM Schedule WHERE schedule_id = %s",
-                (schedule_id,)
-            )
-            start_time = cursor.fetchone()['start_time']
-            _, normal_price = get_time_type_and_price(start_time)
-
-            cursor.execute(f"SELECT seat_grade FROM Seat WHERE seat_id IN ({fmt})", seat_ids)
-            amount = sum(DISABLED_PRICE if row['seat_grade'] == '장애인석' else normal_price for row in cursor.fetchall())
-
-            cursor.execute(
-                "INSERT INTO Reservation (member_id, schedule_id, res_status) VALUES (%s, %s, '예매완료')",
-                (member_id, schedule_id)
-            )
-            res_id = cursor.lastrowid
-
-            for sid in seat_ids:
-                cursor.execute("INSERT INTO Res_Seat (res_id, seat_id) VALUES (%s, %s)", (res_id, sid))
-
-            cursor.execute(
-                "INSERT INTO Payment (res_id, amount, pay_method, pay_status) VALUES (%s, %s, %s, '결제완료')",
-                (res_id, amount, pay_method)
-            )
-
-        conn.commit()
-        return redirect(url_for('complete_page', res_id=res_id))
-    except Exception as e:
-        conn.rollback()
-        flash(f'결제 처리 중 오류가 발생했습니다: {str(e)}')
-        return redirect(url_for('index'))
-    finally:
-        conn.close()
-
-
-# 10. 결제완료 페이지
-@app.route('/complete/<int:res_id>')
-def complete_page(res_id):
-    if 'member_id' not in session:
-        return redirect(url_for('login'))
-
-    conn = get_db()
-    try:
-        with conn.cursor() as cursor:
-            comp_sql = """
-                SELECT 
-                    r.res_id, mv.title AS movie_title, th.theater_name, scr.screen_name,
-                    DATE_FORMAT(sc.screen_date, '%%Y-%%m-%%d') AS screen_date,
-                    TIME_FORMAT(sc.start_time, '%%H:%%i') AS start_time,
-                    GROUP_CONCAT(CONCAT(st.row_num, LPAD(st.col_num, 2, '0')) ORDER BY st.row_num, st.col_num SEPARATOR ', ') AS seats,
-                    p.amount, p.pay_method, r.res_status
-                FROM Reservation r
-                JOIN Schedule sc ON r.schedule_id = sc.schedule_id
-                JOIN Movie mv ON sc.movie_id = mv.movie_id
-                JOIN Screen scr ON sc.screen_id = scr.screen_id
-                JOIN Theater th ON scr.theater_id = th.theater_id
-                JOIN Res_Seat rs ON r.res_id = rs.res_id
-                JOIN Seat st ON rs.seat_id = st.seat_id
-                JOIN Payment p ON r.res_id = p.res_id
-                WHERE r.res_id = %s AND r.member_id = %s
-                GROUP BY r.res_id, mv.title, th.theater_name, scr.screen_name, sc.screen_date, sc.start_time, p.amount, p.pay_method, r.res_status
-            """
-            cursor.execute(comp_sql, (res_id, session['member_id']))
-            reservation = cursor.fetchone()
-        return render_template('complete.html', reservation=reservation)
-    finally:
-        conn.close()
-
-
-# 11. 마이페이지
-@app.route('/mypage')
-def mypage():
-    if 'member_id' not in session:
-        flash('로그인이 필요한 페이지입니다.')
-        return redirect(url_for('login'))
-
-    member_id = session['member_id']
-    conn = get_db()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT member_id, name, phone, birth, grade, DATE_FORMAT(created_at, '%%Y-%%m-%%d') AS created_at
-                FROM Member WHERE member_id = %s
-                """,
-                (member_id,)
-            )
-            member = cursor.fetchone()
-
-            my_res_sql = """
-                SELECT 
-                    r.res_id, mv.title AS movie_title, th.theater_name, scr.screen_name,
-                    DATE_FORMAT(sc.screen_date, '%%Y-%%m-%%d') AS screen_date,
-                    TIME_FORMAT(sc.start_time, '%%H:%%i') AS start_time,
-                    GROUP_CONCAT(CONCAT(st.row_num, LPAD(st.col_num, 2, '0')) ORDER BY st.row_num, st.col_num SEPARATOR ', ') AS seats,
-                    p.amount, p.pay_method, r.res_status
-                FROM Reservation r
-                JOIN Schedule sc ON r.schedule_id = sc.schedule_id
-                JOIN Movie mv ON sc.movie_id = mv.movie_id
-                JOIN Screen scr ON sc.screen_id = scr.screen_id
-                JOIN Theater th ON scr.theater_id = th.theater_id
-                JOIN Res_Seat rs ON r.res_id = rs.res_id
-                JOIN Seat st ON rs.seat_id = st.seat_id
-                JOIN Payment p ON r.res_id = p.res_id
-                WHERE r.member_id = %s
-                GROUP BY r.res_id, mv.title, th.theater_name, scr.screen_name, sc.screen_date, sc.start_time, p.amount, p.pay_method, r.res_status
-                ORDER BY r.res_id DESC
-            """
-            cursor.execute(my_res_sql, (member_id,))
-            reservations = cursor.fetchall()
-        return render_template('mypage.html', member=member, reservations=reservations)
-    finally:
-        conn.close()
-
-
-# 12. 예매 취소
-@app.route('/cancel/<int:res_id>', methods=['POST'])
-def cancel_reservation(res_id):
-    if 'member_id' not in session:
-        return redirect(url_for('login'))
-
-    conn = get_db()
-    try:
-        conn.begin()
-        with conn.cursor() as cursor:
-            cursor.execute("UPDATE Reservation SET res_status = '취소' WHERE res_id = %s AND member_id = %s", (res_id, session['member_id']))
-            cursor.execute("UPDATE Payment SET pay_status = '환불완료' WHERE res_id = %s", (res_id,))
-        conn.commit()
-        flash('예매가 취소되었습니다. 해당 좌석은 다시 예매 가능 상태로 전환되었습니다.')
-    finally:
-        conn.close()
-    return redirect(url_for('mypage'))
-
-
-if __name__ == '__main__':
-    app.run(debug=True)
+                flash('이미 다른 회원이
