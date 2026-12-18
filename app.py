@@ -145,7 +145,7 @@ def sync_tmdb():
             flash("TMDB API 호출에 실패했습니다.")
             return redirect(url_for('index'))
 
-        total_pages = min(first_res.get('total_pages', 1), 2)
+        total_pages = min(first_res.get('total_pages', 1), 1)
         all_movies = first_res['results']
 
         for page in range(2, total_pages + 1):
