@@ -145,18 +145,7 @@ def sync_tmdb():
             flash("TMDB API 호출에 실패했습니다.")
             return redirect(url_for('index'))
 
-        total_pages = min(first_res.get('total_pages', 1), 1)
-        all_movies = first_res['results']
-
-        for page in range(2, total_pages + 1):
-            params_next = {
-                'api_key': TMDB_API_KEY,
-                'language': 'ko-KR',
-                'region': 'KR',
-                'page': page
-            }
-            res = requests.get(base_url, params=params_next).json()
-            all_movies.extend(res.get('results', []))
+        all_movies = first_res['results'][:10]
 
         with conn.cursor() as cursor:
             cursor.execute("SELECT theater_id FROM theater ORDER BY theater_id")
