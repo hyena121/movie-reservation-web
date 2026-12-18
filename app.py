@@ -126,7 +126,7 @@ def index():
         conn.close()
 
 
-# 2. 현재 상영작 조회 (TMDB API 동기화 + 줄거리/평점/감독/포스터 수집)
+# 2. 현재 상영작 조회 (TMDB API 동기화 + 줄거리/평점/감독/포스터 수집 - 속도 최적화 버전)
 @app.route('/sync_tmdb', methods=['POST'])
 def sync_tmdb():
     conn = get_db()
@@ -145,6 +145,7 @@ def sync_tmdb():
             flash("TMDB API 호출에 실패했습니다.")
             return redirect(url_for('index'))
 
+        # 타임아웃 방지를 위해 1페이지에서 최대 10편만 가져오기
         all_movies = first_res['results'][:10]
 
         with conn.cursor() as cursor:
@@ -154,6 +155,12 @@ def sync_tmdb():
             for m in all_movies:
                 title = m.get('title', '').strip()
                 if not title:
+                    continue
+
+                # 이미 DB에 등록된 영화는 불필요한 API/DB 재호출 건너뛰기
+                cursor.execute("SELECT movie_id FROM movie WHERE title = %s", (title,))
+                existing = cursor.fetchone()
+                if existing:
                     continue
 
                 tmdb_id = m.get('id')
@@ -193,22 +200,6 @@ def sync_tmdb():
                     if crew.get('job') == 'Director':
                         director = crew.get('name', '')
                         break
-
-                cursor.execute("SELECT movie_id FROM movie WHERE title = %s", (title,))
-                existing = cursor.fetchone()
-                if existing:
-                    cursor.execute(
-                        """
-                        UPDATE movie
-                        SET poster_url = %s, tmdb_id = %s, overview = %s,
-                            vote_average = %s, director = %s, runtime = %s
-                        WHERE movie_id = %s
-                        """,
-                        (poster_url, tmdb_id, overview, vote_average, director, runtime, existing['movie_id'])
-                    )
-                    for t_id in theater_ids:
-                        ensure_schedules_for_theater(cursor, existing['movie_id'], t_id)
-                    continue
 
                 genre_ids = m.get('genre_ids', [])
                 genre = GENRE_MAP.get(genre_ids[0], '드라마') if genre_ids else '일반'
